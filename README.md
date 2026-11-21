@@ -1,4 +1,14 @@
+![foundry-web: provisional UOR Foundation PNG, not approved project artwork](assets/readme-banner-PLACEHOLDER.png)
+
+*Illustrative placeholder pending brand review.*
+
 # Foundry Web
+
+**The publication boundary for the UOR Foundry platform.** It owns deployment of authorized artifacts, not the application model or its services. No production release is accepted yet.
+
+[Current status](#status) · [Platform source](https://github.com/UOR-Foundation/uor-foundry) · [Publication contract](SPEC.md) · [Remaining work](IMPLEMENTATION.md) · [Publication evidence](PUBLICATION-VERIFICATION.md) · [Repository policy](AGENTS.md)
+
+[![Release status: unaccepted](https://img.shields.io/badge/release-not%20yet%20accepted-718096)](#status) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-718096)](LICENSE-MIT)
 
 The publication repository for the
 [Foundry](https://github.com/UOR-Foundation/uor-foundry) organizational platform.
