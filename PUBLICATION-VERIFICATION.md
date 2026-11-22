@@ -135,3 +135,21 @@ diagnostic retains the legacy deployment inventory only. Neither mode signs
 acceptance. Publication containers run as the checkout owner; the CI checkout
 is made non-group/world-writable to satisfy the SDK export filesystem contract.
 The locked SDK lock check and all 60 wrapper cases also pass as a non-root user.
+
+### SDK error diagnostic falsification (2026-11-22)
+
+Exact exercise: [run 45000666346](https://github.com/UOR-Foundation/foundry-web/actions/runs/45000666346) at source branch head; the publisher's existing
+immutable SDK verification and signature checks were not changed.
+
+- **Planted defect:** replace only `scripts/publication-sdk.mjs` with
+  the pre-fix `main` file, which selects empty stderr over SDK JSON
+  stdout and omits the nonzero process exit from the diagnostic.
+- **Failing command:** `node --test tests/publication/source-free-export.test.mjs`
+  with the planted source; its targeted SDK diagnostic assertion
+  fails and the test command exits nonzero. The other tests pass.
+- **Restored result:** restore the changed SDK wrapper from the
+  exact branch head and run the same command; the suite passes
+  with zero failed tests.
+- **Boundary:** process doubles test reporting and refusal logic only.
+  They do not prove a producer release exists, passes provenance
+  checks, or is publishable.
