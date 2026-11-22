@@ -13,7 +13,22 @@ export function sdk(...args) {
     encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 20 * 60 * 1000,
   });
   if (result.error || result.signal || result.status !== 0) {
-    throw new Error(`locked SDK ${args[0]} failed: ${result.error?.message ?? result.stderr ?? result.signal}`);
+    // The SDK's --json errors often appear on stdout with an empty stderr.
+    // Report a bounded structured error, not raw output that could expose secrets.
+    let sdkCode = '';
+    try {
+      const parsed = JSON.parse(result.stdout || '{}');
+      const detail = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed.error && typeof parsed.error === 'object' ? parsed.error : parsed)
+        : {};
+      const candidate = detail.code ?? detail.kind ?? detail.type;
+      if (typeof candidate === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(candidate)) sdkCode = candidate;
+    } catch { /* No trustworthy structured code to report. */ }
+    const exit = Number.isInteger(result.status) ? `exit code ${result.status}`
+      : (result.signal ? `signal ${result.signal}` : 'spawn error');
+    const spawn = result.error?.code && /^[A-Za-z0-9_.-]{1,80}$/.test(result.error.code)
+      ? `; spawn code ${result.error.code}` : '';
+    throw new Error(`locked SDK ${args[0]} failed: ${exit}${sdkCode ? `; SDK code ${sdkCode}` : ''}${spawn}`);
   }
   return JSON.parse(result.stdout);
 }
