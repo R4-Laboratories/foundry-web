@@ -1,0 +1,68 @@
+# One-time falsification receipt, self-removed after proving defect and repair.
+name: SDK failure diagnostic falsification
+on:
+  push:
+    branches:
+      - fix/publication-sdk-failure-diagnostics-20261122
+permissions:
+  contents: read
+jobs:
+  falsify:
+    if: github.repository == 'UOR-Foundation/foundry-web' && github.ref == 'refs/heads/fix/publication-sdk-failure-diagnostics-20261122'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Verify old diagnostic fails the planted assertion, new one passes
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          git fetch origin main
+          git show origin/main:scripts/publication-sdk.mjs > scripts/publication-sdk.mjs
+          set +e
+          node --test tests/publication/source-free-export.test.mjs > /tmp/diagnostic-planted.log 2>&1
+          planted_status=$?
+          set -e
+          test "$planted_status" -ne 0
+          test "$(grep -c '^not ok' /tmp/diagnostic-planted.log)" = 1
+          grep -F 'SDK failure reports a bounded diagnostic' /tmp/diagnostic-planted.log
+          git restore --source=HEAD -- scripts/publication-sdk.mjs
+          node --test tests/publication/source-free-export.test.mjs > /tmp/diagnostic-restored.log 2>&1
+          grep -F 'fail 0' /tmp/diagnostic-restored.log
+      - name: Save verified failure and restored receipt, remove temporary workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >> PUBLICATION-VERIFICATION.md <<EOF
+
+          ### SDK error diagnostic falsification (2026-11-22)
+
+          Exact exercise: [run $GITHUB_RUN_ID](https://github.com/UOR-Foundation/foundry-web/actions/runs/$GITHUB_RUN_ID) at source branch head; the publisher's existing
+          immutable SDK verification and signature checks were not changed.
+
+          - **Planted defect:** replace only \`scripts/publication-sdk.mjs\` with
+            the pre-fix \`main\` file, which selects empty stderr over SDK JSON
+            stdout and omits the nonzero process exit from the diagnostic.
+          - **Failing command:** \`node --test tests/publication/source-free-export.test.mjs\`
+            with the planted source; its targeted SDK diagnostic assertion
+            fails and the test command exits nonzero. The other tests pass.
+          - **Restored result:** restore the changed SDK wrapper from the
+            exact branch head and run the same command; the suite passes
+            with zero failed tests.
+          - **Boundary:** process doubles test reporting and refusal logic only.
+            They do not prove a producer release exists, passes provenance
+            checks, or is publishable.
+          EOF
+          git config user.name uor-publication-falsification
+          git config user.email uor-publication-falsification@users.noreply.github.com
+          git add PUBLICATION-VERIFICATION.md
+          git rm .github/workflows/diagnostic-falsification-once.yml
+          git diff --cached --check
+          git commit -m 'test(publication): record planted SDK diagnostic failure and restoration'
+          git push origin HEAD:refs/heads/fix/publication-sdk-failure-diagnostics-20261122
