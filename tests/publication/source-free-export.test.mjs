@@ -74,6 +74,10 @@ const defect = ${JSON.stringify(defect)};
 const selected = ${JSON.stringify(release)};
 const command = args[1];
 if (defect === command + '-failure') process.exit(7);
+if (defect === command + '-json-failure') {
+  process.stdout.write(JSON.stringify({ error: { code: 'PACKAGE_UNAVAILABLE', message: 'do-not-expose-untrusted-text' } }));
+  process.exit(7);
+}
 let result = {};
 if (command === 'verify-release') result = {
   schema: 'prismpm/signature-closure-result/1', verified: defect !== 'unverified',
@@ -111,7 +115,7 @@ process.stdout.write(defect === 'invalid-json' ? 'not a receipt' : JSON.stringif
 `, { mode: 0o755 });
   return { root, env: { PATH: `${bin}:${process.env.PATH}` } };
 }
-for (const defect of ['lock-failure', 'pull-failure', 'verify-release-failure', 'export-browser-failure',
+for (const defect of ['lock-failure', 'pull-failure', 'pull-json-failure', 'verify-release-failure', 'export-browser-failure',
   'invalid-json', 'unverified', 'candidate', 'wrong-policy', 'wrong-release', 'wrong-model', 'wrong-build', 'wrong-tree',
   'extra-file', 'missing-file', 'symlink', 'root-symlink', 'hardlink', 'wrong-size', 'wrong-digest', 'duplicate-file', 'traversal',
   'extra-acceptance', 'extra-file-property']) {
@@ -120,12 +124,23 @@ for (const defect of ['lock-failure', 'pull-failure', 'verify-release-failure', 
     const result = run(root, 'site', env);
     assert.notEqual(result.status, 0, result.stdout);
     assert.equal(existsSync(join(root, 'reports/publication/export.json')), false);
-    if (['lock-failure', 'pull-failure', 'verify-release-failure', 'invalid-json', 'unverified', 'candidate', 'wrong-policy', 'wrong-release'].includes(defect)) {
+    if (['lock-failure', 'pull-failure', 'pull-json-failure', 'verify-release-failure', 'invalid-json', 'unverified', 'candidate', 'wrong-policy', 'wrong-release'].includes(defect)) {
       assert.equal(existsSync(join(root, 'site')), false);
       assert.doesNotMatch(readFileSync(join(root, 'calls.jsonl'), 'utf8'), /export-browser/);
     }
   });
 }
+test('SDK failure reports a bounded diagnostic without leaking untrusted JSON text', t => {
+  const plain = sdkBoundary(t, 'pull-failure');
+  const p = run(plain.root, 'site', plain.env);
+  assert.notEqual(p.status, 0);
+  assert.match(p.stderr, /locked SDK pull failed: exit code 7/);
+  const structured = sdkBoundary(t, 'pull-json-failure');
+  const j = run(structured.root, 'site', structured.env);
+  assert.notEqual(j.status, 0);
+  assert.match(j.stderr, /locked SDK pull failed: exit code 7; SDK code PACKAGE_UNAVAILABLE/);
+  assert.doesNotMatch(j.stderr, /do-not-expose-untrusted-text/);
+});
 test('wrapper preserves byte-identical process output and invokes SDK checks in order (not product acceptance)', t => {
   const { root, env } = sdkBoundary(t, 'none');
   const result = run(root, 'site', env);
